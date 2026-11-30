@@ -654,9 +654,16 @@ def join_sentences(texts: list[str]) -> str:
     return " ".join(out)
 
 
+# A sentence that opens with a word pointing back ("This helps...", "It's also...") can't introduce a story.
+_BACK_REFERENCE = re.compile(
+    r"(?:it|it's|its|they|they're|their|this|that|that's|these|those|such)\b(?!\s+(?:new\s+)?(?:study|trial|review|"
+    r"preprint|report|paper|research|analysis|survey|program|project|week)\b)", re.I)
+
+
 def validate_summary(raw: dict, items: list[dict]) -> dict:
     """Code checks on the model's summary. Ungrounded sentences are dropped; raises ValueError if too little is left."""
     drafts, dropped = [], 0
+    opened: dict[int, bool] = {}  # item -> whether its opening sentence was kept
     for para in raw.get("paragraphs") or []:
         kept = []
         for sent in para if isinstance(para, list) else []:
@@ -670,7 +677,14 @@ def validate_summary(raw: dict, items: list[dict]) -> dict:
                 continue
             # Checked one sentence at a time, so one bad sentence doesn't take its neighbor with it.
             for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text):
-                if sentence_grounded(part, item):
+                ok = sentence_grounded(part, item)
+                if idx is not None:
+                    # A story's later sentences lean on its first ("This kind of strategy..."), so when the
+                    # first is rejected, or itself points back at nothing, the whole story goes.
+                    if idx not in opened:
+                        opened[idx] = ok and not _BACK_REFERENCE.match(part)
+                    ok = ok and opened[idx]
+                if ok:
                     kept.append((idx, part))
                 else:
                     dropped += 1

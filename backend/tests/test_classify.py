@@ -461,3 +461,25 @@ def test_brief_accepts_nested_or_string_picks():
     stories = [{"summary": f"Story {i} happened. More.", "label": "Preprint", "url": f"u{i}", "title": f"T{i}"} for i in range(8)]
     out = classify.todays_brief(stories, lambda s, u: '{"picks": [[0], [1, 2], "3", 4, 4]}')
     assert [b["url"] for b in out] == ["u0", "u1", "u2", "u3", "u4"]
+
+
+def test_summary_drops_a_story_whose_opening_sentence_is_rejected():
+    # Nov 30: the opener was rejected, leaving "This kind of strategy..." pointing at nothing (NAD-70).
+    reply = summary_reply()
+    reply["paragraphs"][0][1:2] = [
+        {"item": 3, "text": "The World Health Organization tested an ECG model in Ohio."},  # names not in the item
+        {"item": 3, "text": "This kind of testing on busy hospital tracings could help emergency rooms."}]
+    out = classify.validate_summary(reply, five_items())
+    assert "This kind" not in " ".join(out["paragraphs"])
+    assert "https://tc.example/4" not in [s["url"] for s in out["sources"]]
+    assert out["dropped"] == 2
+
+
+def test_summary_drops_a_story_that_opens_by_pointing_back():
+    reply = summary_reply()
+    reply["paragraphs"][0][1] = {"item": 3, "text": "This helps busy hospitals read thousands of ECG tracings."}
+    out = classify.validate_summary(reply, five_items())
+    assert "This helps" not in out["paragraphs"][0]
+    assert "https://tc.example/4" not in [s["url"] for s in out["sources"]]
+    assert classify._BACK_REFERENCE.match("This study tested sleep wearables.") is None
+    assert classify._BACK_REFERENCE.match("It's also a preprint.")
