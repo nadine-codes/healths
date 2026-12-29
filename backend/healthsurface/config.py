@@ -10,8 +10,17 @@ CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
 USER_AGENT = f"{APP_NAME}/1.0 (+https://github.com/nadine-codes/healths) {CONTACT_EMAIL}".strip()
 
 # Stories whose headline or description match this are never pulled or shown.
-# Covers suicide, suicides, suicidal and suicidality.
-BLOCKED_STORY_TERMS = r"\bsuicid(e|es|al|ality)\b"
+# Covers suicide, suicides, suicidal and suicidality, and HIV and sexually transmitted infections (NAD-71:
+# the owner doesn't want HIV or STD stories on the site). Acronyms match in capitals only, so "aids" the
+# verb and "std" the statistic don't count. Shingles (herpes zoster) and respiratory chlamydia aren't STDs
+# but are rare enough in health-tech news that the broad words are kept.
+STD_TERMS = (
+    r"(?-i:\b(?:HIV|AIDS|STDs?|STIs?|HPV|HSV(?:-?[12])?|PrEP)\b)"
+    r"|\bhuman immunodeficiency virus\b|\bacquired immune ?deficiency\b|\bantiretroviral\w*|\bsexually transmitted\b"
+    r"|\bsexual(?:ly)? health clinics?\b|\bhuman papillomavirus\b|\bsyphili\w*|\bgonorrh\w*|\bgonococc\w*"
+    r"|\bchlamydi\w*|\btrichomon\w*|\bgenital (?:herpes|warts?)\b|\bherpes simplex\b|\bdoxy-?pep\b|\bmycoplasma genitalium\b"
+)
+BLOCKED_STORY_TERMS = r"\bsuicid(e|es|al|ality)\b|" + STD_TERMS
 # The owner doesn't want the site to bring up race (NAD-68). A headline on race or ethnicity blocks the
 # story; a summary sentence that mentions it is dropped. Words like "disparities" or "equity" alone don't
 # count: they are as often about income, countries or algorithms.

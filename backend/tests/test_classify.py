@@ -483,3 +483,17 @@ def test_summary_drops_a_story_that_opens_by_pointing_back():
     assert "https://tc.example/4" not in [s["url"] for s in out["sources"]]
     assert classify._BACK_REFERENCE.match("This study tested sleep wearables.") is None
     assert classify._BACK_REFERENCE.match("It's also a preprint.")
+
+
+def test_hiv_and_std_stories_are_blocked():
+    for title in ["Advanced HIV disease in Zambia", "Retention in care for people living with AIDS",
+                  "Antiretroviral adherence among adolescents", "Syphilis cases rise again",
+                  "Doxy-PEP cuts STI rates", "New gonorrhea test cleared", "Botswana HPV vaccination program",
+                  "Chlamydia screening in primary care", "PrEP uptake among young adults"]:
+        assert classify.is_blocked_story(title), title
+    # A mention in the summary is enough.
+    assert classify.is_blocked_story("Smartphone app study", "The app supports HIV prevention and care.")
+    # Not STDs: "aids" the verb, lowercase "std" the statistic, other words that share letters.
+    for title in ["AI facial phenotyping aids variant classification", "Mean and std of wait times",
+                  "Prepping clinics for winter surges", "Hearing aids covered by Medicare"]:
+        assert not classify.is_blocked_story(title), title

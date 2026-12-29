@@ -435,13 +435,13 @@ def ingest_retire_sectors(report: dict) -> None:
 
 
 def ingest_news_cleanup(report: dict) -> None:
-    """Applies the topic rules to stored stories (NAD-68): blocked headlines and stories from sources we
+    """Applies the topic rules to stored stories (NAD-68): blocked stories (headline or summary, NAD-71) and stories from sources we
     no longer read (NAD-69) are deleted, race sentences come out of summaries, and today's In Focus picks
     are rebuilt if one of them broke a rule."""
     rows = store.scan_all(store.news)
     gone = {r["id"]: r.get("url") for r in rows if r.get("source") not in config.NEWS_SOURCES}
     gone_urls = set(gone.values())
-    drop = [r["id"] for r in rows if r["id"] in gone or classify.is_blocked_story(r.get("title"))]
+    drop = [r["id"] for r in rows if r["id"] in gone or classify.is_blocked_story(r.get("title"), r.get("summary"))]
     trimmed = [{**r, "summary": classify.without_race(r["summary"])} for r in rows
                if r["id"] not in drop and r.get("summary") and classify.without_race(r["summary"]) != r["summary"]]
     store.delete_many(store.news, drop)
